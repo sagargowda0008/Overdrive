@@ -7,7 +7,7 @@
     "dev": "vite",
     "dev:server": "node --watch server/index.ts",
     "dev:all": "node scripts/dev.mjs",
-    "build": "tsc -b && tsc -p tsconfig.server.json && vite build",
+    "build": "tsc -b && tsc -p tsconfig.server.json && vite build && node scripts/sync-pages-root.mjs",
     "start": "node dist-server/server/index.js",
     "preview": "vite preview",
     "test": "node --experimental-strip-types --test src/utils/__tests__/*.test.ts server/__tests__/*.test.ts"

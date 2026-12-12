@@ -249,12 +249,14 @@ export function DemoStateProvider({ children }: { children: React.ReactNode }) {
   );
 
   useEffect(() => {
-    if (
-      typeof fetch === 'undefined' ||
-      (typeof window !== 'undefined' &&
-        window.location.hostname.endsWith('.github.io') &&
-        !getConfiguredApiBaseUrl())
-    ) {
+    const isStaticHost =
+      typeof window !== 'undefined' &&
+      (window.location.hostname.endsWith('.github.io') ||
+        window.location.hostname.endsWith('.vercel.app') ||
+        window.location.hostname.endsWith('.netlify.app') ||
+        window.location.hostname.endsWith('.pages.dev'));
+
+    if (typeof fetch === 'undefined' || (isStaticHost && !getConfiguredApiBaseUrl())) {
       setBackendMode('static-fallback');
       return;
     }
