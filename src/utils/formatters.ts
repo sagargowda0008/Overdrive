@@ -1,4 +1,4 @@
-import type { SignalState } from '../types/demo';
+import type { SignalState } from '../types/demo.ts';
 
 export function formatGBP(amount: number, showDecimals = false): string {
   const safe = Number.isFinite(amount) ? amount : 0;

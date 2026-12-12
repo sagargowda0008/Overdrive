@@ -59,8 +59,9 @@ export function FraudCentreModule() {
       selectedCase.assignedAnalyst !== 'Unassigned'
         ? selectedCase.assignedAnalyst
         : 'Fraud Operations Desk (Demo)';
-    addCaseNote(selectedCase.id, author, noteInput);
-    setNoteInput('');
+    if (addCaseNote(selectedCase.id, author, noteInput)) {
+      setNoteInput('');
+    }
   };
 
   return (

@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   BadgeCheck,
@@ -12,6 +13,7 @@ import {
   PlusCircle,
   Radio,
   ShieldAlert,
+  Square,
 } from 'lucide-react';
 import { CallStatusPill, FraudStatusPill, PriorityPill } from '../components/common/StatusPill';
 import { SignalBadge } from '../components/common/SignalBadge';
@@ -34,7 +36,72 @@ export function LiveCallsModule() {
     escalateFromSupport,
     replayIncomingCall,
     launchNewScenarioCall,
+    pushToast,
   } = useDemoState();
+
+  const [demoRunning, setDemoRunning] = useState(false);
+  const [visibleLinesCount, setVisibleLinesCount] = useState<number | null>(null);
+  const timersRef = useRef<number[]>([]);
+
+  const clearProgressionTimers = () => {
+    for (const id of timersRef.current) {
+      window.clearTimeout(id);
+    }
+    timersRef.current = [];
+  };
+
+  useEffect(() => {
+    return () => {
+      clearProgressionTimers();
+    };
+  }, []);
+
+  useEffect(() => {
+    clearProgressionTimers();
+    setDemoRunning(false);
+    setVisibleLinesCount(null);
+  }, [activeCase.id]);
+
+  const stopLiveProgression = () => {
+    clearProgressionTimers();
+    setDemoRunning(false);
+    setVisibleLinesCount(null);
+  };
+
+  const runLiveProgression = () => {
+    clearProgressionTimers();
+    setDemoRunning(true);
+    setVisibleLinesCount(1);
+    replayIncomingCall(activeCase.id);
+
+    const t1 = window.setTimeout(() => {
+      setCallStatus(activeCase.id, 'active');
+      setVisibleLinesCount(2);
+    }, 900);
+
+    const t2 = window.setTimeout(() => {
+      setVisibleLinesCount(3);
+      triggerSignal(activeCase.id, 'amber', 'Live Calls');
+    }, 2200);
+
+    const t3 = window.setTimeout(() => {
+      setVisibleLinesCount(null);
+      triggerSignal(activeCase.id, 'red', 'Live Calls', true);
+      setDemoRunning(false);
+      pushToast({
+        title: 'Live call scenario ready for agent action',
+        detail: 'Next: Pause Sensitive Changes, Verify Independently, or Escalate.',
+        tone: 'danger',
+      });
+    }, 3600);
+
+    timersRef.current = [t1, t2, t3];
+  };
+
+  const displayedTranscript =
+    visibleLinesCount !== null
+      ? activeCase.transcript.slice(0, visibleLinesCount)
+      : activeCase.transcript;
 
   const signalMeta = SIGNAL_META[activeCase.signalState];
   const isWaveActive = activeCase.callStatus === 'active' || activeCase.callStatus === 'incoming';
@@ -75,10 +142,24 @@ export function LiveCallsModule() {
           </p>
         </div>
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+          {demoRunning ? (
+            <button type="button" className="btn btn-danger" onClick={stopLiveProgression}>
+              <Square size={14} aria-hidden="true" />
+              Stop Live Walkthrough
+            </button>
+          ) : (
+            <button type="button" className="btn btn-blue" onClick={runLiveProgression}>
+              <Play size={15} aria-hidden="true" />
+              Run Live Call Progression
+            </button>
+          )}
           <button
             type="button"
             className="btn"
-            onClick={() => replayIncomingCall(activeCase.id)}
+            onClick={() => {
+              stopLiveProgression();
+              replayIncomingCall(activeCase.id);
+            }}
           >
             <Play size={15} aria-hidden="true" />
             Replay Call Scenario
@@ -297,7 +378,7 @@ export function LiveCallsModule() {
               </div>
             </div>
             <div className="transcript-list">
-              {activeCase.transcript.map((line, index) => (
+              {displayedTranscript.map((line, index) => (
                 <div
                   key={`${line.time}-${index}`}
                   className={`transcript-bubble ${

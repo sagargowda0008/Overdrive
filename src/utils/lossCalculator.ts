@@ -1,4 +1,4 @@
-import type { LossCalculatorInputs } from '../types/demo';
+import type { LossCalculatorInputs } from '../types/demo.ts';
 
 export interface LossCalculatorResults {
   annualExposure: number;

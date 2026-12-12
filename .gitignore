@@ -1,5 +1,7 @@
 node_modules/
 dist/
+dist-server/
 tsconfig.tsbuildinfo
+server/data/*.db*
 .DS_Store
 *.local

@@ -134,6 +134,40 @@ export interface LossCalculatorInputs {
   optionalOpsCostPerYear: number;
 }
 
+export interface WebhookLogEntry {
+  id: string;
+  timestamp: string;
+  eventType: string;
+  caseId: string;
+  customerRef: string;
+  targetChannel: string;
+  payloadJson: string;
+  simulatedOnly: true;
+}
+
+export interface PilotScopingPlan {
+  exchangeProfile: string;
+  evaluationMode: 'Shadow Mode (Recorded Audio)' | 'Controlled Live Queue (Advisory Banner)';
+  dailyRecoveryCallVolume: number;
+  targetDurationWeeks: number;
+  includedWorkflows: string[];
+  successCriteriaNote: string;
+  updatedAt: string;
+}
+
+export type BackendConnectionMode = 'checking' | 'connected' | 'static-fallback';
+
+export interface DemoSnapshot {
+  cases: DemoCase[];
+  tradingAlerts: TradingAlert[];
+  calculatorInputs: LossCalculatorInputs;
+  activeCaseId: string;
+  extraScreenedCalls: number;
+  webhookLogs: WebhookLogEntry[];
+  pilotScoping: PilotScopingPlan;
+  serverTime?: string;
+}
+
 export interface ToastMessage {
   id: string;
   title: string;

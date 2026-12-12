@@ -4,16 +4,21 @@ import {
   AlertOctagon,
   BadgeCheck,
   BellRing,
+  CheckCircle2,
+  Compass,
+  Database,
   FolderKanban,
   GraduationCap,
   LayoutDashboard,
   Menu,
   PhoneCall,
+  RefreshCw,
   RotateCcw,
   ShieldCheck,
   X,
 } from 'lucide-react';
 import neuralDefendLogo from '../../assets/neural-defend-logo.png';
+import { backendApi } from '../../api/client';
 import { useDemoState } from '../../context/DemoStateContext';
 import type { ModuleId } from '../../types/demo';
 import { SignalBadge } from '../common/SignalBadge';
@@ -45,9 +50,64 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     setActiveCaseId,
     tradingAlerts,
     resetDemoData,
+    backendMode,
+    backendUrl,
+    reconnectBackend,
+    pushToast,
   } = useDemoState();
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [backendDrawerOpen, setBackendDrawerOpen] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
+  const [customUrlInput, setCustomUrlInput] = useState(backendUrl);
+  const [healthText, setHealthText] = useState<string | null>(null);
+
+  const hasVerificationProgress = activeCase.verificationChecklist.some(
+    (v) => v.status !== 'pending',
+  );
+  const demoSteps: { label: string; done: boolean; target: ModuleId }[] = [
+    { label: '1. Live Call', done: activeCase.callStatus !== 'incoming', target: 'live-calls' },
+    { label: '2. Signal', done: activeCase.signalState !== 'none', target: 'signal-demo' },
+    { label: '3. Pause', done: activeCase.sensitiveChangesPaused, target: 'live-calls' },
+    { label: '4. Verify', done: hasVerificationProgress, target: 'verification' },
+    {
+      label: '5. Fraud & Ops',
+      done: activeCase.fraudStatus === 'Escalated' || activeCase.assignedAnalyst !== 'Unassigned',
+      target: 'fraud-centre',
+    },
+    {
+      label: '6. Case & Pilot',
+      done: activeCase.finalDecision !== 'Pending Review',
+      target: 'cases',
+    },
+  ];
+
+  const handleBackendConnect = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const ok = await reconnectBackend(customUrlInput);
+    if (ok) {
+      try {
+        const h = await backendApi.getHealth();
+        setHealthText(
+          `Connected (${h.storage.toUpperCase()} · ${h.dbPath} · ${h.sseClients} live SSE stream(s))`,
+        );
+      } catch {
+        setHealthText('Connected to backend API');
+      }
+      pushToast({
+        title: 'Backend API connected',
+        detail: 'Persisting state to SQLite with live multi-tab SSE sync.',
+        tone: 'success',
+      });
+    } else {
+      setHealthText('No backend reachable at that URL — running in Static Browser Storage mode.');
+      pushToast({
+        title: 'Backend unreachable',
+        detail: 'Continuing seamlessly in Static Demo Mode (localStorage).',
+        tone: 'info',
+      });
+    }
+  };
 
   const openFraudCount = cases.filter(
     (c) => c.fraudStatus === 'New' || c.fraudStatus === 'Under Investigation' || c.fraudStatus === 'Escalated',
@@ -223,6 +283,37 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <div className="topbar-right">
               <button
                 type="button"
+                className={`btn btn-sm ${guideOpen ? 'btn-violet' : ''}`}
+                style={
+                  guideOpen
+                    ? { background: 'var(--violet-100)', borderColor: 'var(--violet-200)', color: 'var(--violet-700)' }
+                    : undefined
+                }
+                onClick={() => setGuideOpen((prev) => !prev)}
+              >
+                <Compass size={13} aria-hidden="true" />
+                Live Demo Guide
+              </button>
+              <button
+                type="button"
+                className={`btn btn-sm ${
+                  backendMode === 'connected' ? 'btn-success' : ''
+                }`}
+                onClick={() => {
+                  setCustomUrlInput(backendUrl);
+                  setBackendDrawerOpen((prev) => !prev);
+                }}
+                title="View backend API status or configure remote API URL"
+              >
+                <Database size={13} aria-hidden="true" />
+                {backendMode === 'connected'
+                  ? 'API + SQLite Live'
+                  : backendMode === 'checking'
+                    ? 'Connecting Backend...'
+                    : 'Static Demo Mode'}
+              </button>
+              <button
+                type="button"
                 className="btn btn-sm"
                 onClick={() => setActiveModule('live-calls')}
               >
@@ -239,6 +330,91 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </button>
             </div>
           </header>
+
+          {guideOpen && (
+            <div
+              style={{
+                background: '#ffffff',
+                borderBottom: '1px solid var(--border-subtle)',
+                padding: '10px 28px',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 10,
+                flexWrap: 'wrap',
+              }}
+            >
+              <span style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--ink-secondary)' }}>
+                Presenter Walkthrough ({activeCase.id}):
+              </span>
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                {demoSteps.map((step) => (
+                  <button
+                    key={step.label}
+                    type="button"
+                    className={`btn btn-sm ${step.done ? 'btn-success' : ''}`}
+                    onClick={() => setActiveModule(step.target)}
+                  >
+                    {step.done && <CheckCircle2 size={13} aria-hidden="true" />}
+                    {step.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {backendDrawerOpen && (
+            <div
+              style={{
+                background: 'var(--bg-lavender)',
+                borderBottom: '1px solid var(--border-subtle)',
+                padding: '12px 28px',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 14,
+                flexWrap: 'wrap',
+              }}
+            >
+              <div style={{ fontSize: '0.83rem', color: 'var(--ink-secondary)', maxWidth: 620 }}>
+                <strong>
+                  Persistence Mode:{' '}
+                  {backendMode === 'connected'
+                    ? 'Connected to Node + SQLite Backend (SSE Live Sync Active)'
+                    : 'Static Fallback Mode (Browser localStorage)'}
+                </strong>
+                <div style={{ color: 'var(--ink-muted)', marginTop: 2 }}>
+                  {healthText ??
+                    'Run "npm run dev:all" locally or deploy the Node server to persist all demo cases in SQLite and sync multiple browser tabs live.'}
+                </div>
+              </div>
+              <form
+                onSubmit={handleBackendConnect}
+                style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}
+              >
+                <input
+                  type="url"
+                  className="input"
+                  style={{ width: 250, padding: '6px 10px', fontSize: '0.82rem' }}
+                  placeholder="Optional API URL (blank = same origin)"
+                  aria-label="Backend API base URL"
+                  value={customUrlInput}
+                  onChange={(e) => setCustomUrlInput(e.target.value)}
+                />
+                <button type="submit" className="btn btn-sm btn-primary">
+                  <RefreshCw size={13} aria-hidden="true" />
+                  Connect
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  onClick={() => setBackendDrawerOpen(false)}
+                >
+                  Close
+                </button>
+              </form>
+            </div>
+          )}
 
           <main className="page-container">{children}</main>
         </div>

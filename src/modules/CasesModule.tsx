@@ -2,9 +2,11 @@ import { useMemo, useState } from 'react';
 import {
   BadgeCheck,
   Copy,
+  Download,
   MessageSquarePlus,
   Search,
 } from 'lucide-react';
+import { buildApiUrl } from '../api/client';
 import { SignalBadge } from '../components/common/SignalBadge';
 import {
   FraudStatusPill,
@@ -14,6 +16,7 @@ import {
 import { useDemoState } from '../context/DemoStateContext';
 import { ANALYST_OPTIONS, DECISION_OPTIONS } from '../data/seedData';
 import type { CasePriority } from '../types/demo';
+import { buildCaseAuditMarkdown, triggerTextDownload } from '../utils/exports';
 
 export function CasesModule() {
   const {
@@ -26,6 +29,7 @@ export function CasesModule() {
     updateCaseDecision,
     addCaseNote,
     pushToast,
+    backendMode,
   } = useDemoState();
 
   const [query, setQuery] = useState('');
@@ -52,8 +56,52 @@ export function CasesModule() {
   const handleSaveNote = (e: React.FormEvent) => {
     e.preventDefault();
     if (!selected || !noteText.trim()) return;
-    addCaseNote(selected.id, 'Case Reviewer (Demo)', noteText);
-    setNoteText('');
+    if (addCaseNote(selected.id, 'Case Reviewer (Demo)', noteText)) {
+      setNoteText('');
+    }
+  };
+
+  const handleDownloadAuditReport = (format: 'md' | 'json') => {
+    if (!selected) return;
+    if (backendMode === 'connected') {
+      const url = buildApiUrl(
+        `/api/cases/${encodeURIComponent(selected.id)}/export?format=${format}`,
+      );
+      window.open(url, '_blank', 'noopener,noreferrer');
+      pushToast({
+        title: `Exported ${selected.id} (${format.toUpperCase()})`,
+        detail: 'Generated directly from backend SQLite audit record.',
+        tone: 'success',
+      });
+      return;
+    }
+
+    if (format === 'json') {
+      triggerTextDownload(
+        `${selected.id.toLowerCase()}-audit.json`,
+        JSON.stringify(
+          {
+            demoNotice: 'SIMULATED DEMO CASE SUMMARY — NO REAL PERSONAL DATA',
+            exportedAt: new Date().toISOString(),
+            case: selected,
+          },
+          null,
+          2,
+        ),
+        'application/json;charset=utf-8',
+      );
+    } else {
+      triggerTextDownload(
+        `${selected.id.toLowerCase()}-audit-report.md`,
+        buildCaseAuditMarkdown(selected),
+        'text/markdown;charset=utf-8',
+      );
+    }
+    pushToast({
+      title: `Downloaded ${selected.id} audit report (.${format})`,
+      detail: 'Generated locally from demo state.',
+      tone: 'success',
+    });
   };
 
   const handleCopySummary = async () => {
@@ -105,10 +153,28 @@ export function CasesModule() {
           </p>
         </div>
         {selected && (
-          <button type="button" className="btn" onClick={handleCopySummary}>
-            <Copy size={15} aria-hidden="true" />
-            Copy Case Summary (Local)
-          </button>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <button type="button" className="btn" onClick={handleCopySummary}>
+              <Copy size={15} aria-hidden="true" />
+              Copy Case Summary
+            </button>
+            <button
+              type="button"
+              className="btn"
+              onClick={() => handleDownloadAuditReport('json')}
+            >
+              <Download size={15} aria-hidden="true" />
+              Export JSON
+            </button>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => handleDownloadAuditReport('md')}
+            >
+              <Download size={15} aria-hidden="true" />
+              Audit Report (.md)
+            </button>
+          </div>
         )}
       </div>
 

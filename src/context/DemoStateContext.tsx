@@ -1,17 +1,28 @@
-import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  backendApi,
+  buildApiUrl,
+  getConfiguredApiBaseUrl,
+  setConfiguredApiBaseUrl,
+} from '../api/client';
 import {
   INITIAL_CALCULATOR_INPUTS,
   INITIAL_CASES,
+  INITIAL_PILOT_SCOPING,
   INITIAL_TRADING_ALERTS,
+  INITIAL_WEBHOOK_LOGS,
   createDefaultChecklist,
 } from '../data/seedData';
 import type {
+  BackendConnectionMode,
   CallStatus,
   CasePriority,
   DemoCase,
+  DemoSnapshot,
   FraudStatus,
   LossCalculatorInputs,
   ModuleId,
+  PilotScopingPlan,
   SignalState,
   TimelineEvent,
   ToastMessage,
@@ -19,10 +30,12 @@ import type {
   TradingAlertStatus,
   VerificationCheckId,
   VerificationStatus,
+  WebhookLogEntry,
 } from '../types/demo';
 import { SIGNAL_META, formatCurrentTimeLabel } from '../utils/formatters';
+import { validateNoSecrets } from '../utils/guardrails';
 
-const STORAGE_KEY = 'neurocall_fraud_defence_demo_v1';
+const STORAGE_KEY = 'neurocall_fraud_defence_demo_v2';
 
 interface PersistedState {
   cases: DemoCase[];
@@ -30,6 +43,8 @@ interface PersistedState {
   calculatorInputs: LossCalculatorInputs;
   activeCaseId: string;
   extraScreenedCalls: number;
+  webhookLogs: WebhookLogEntry[];
+  pilotScoping: PilotScopingPlan;
 }
 
 interface DemoStateContextValue {
@@ -44,6 +59,12 @@ interface DemoStateContextValue {
   updateCalculatorInputs: (patch: Partial<LossCalculatorInputs>) => void;
   resetCalculatorInputs: () => void;
   extraScreenedCalls: number;
+  webhookLogs: WebhookLogEntry[];
+  pilotScoping: PilotScopingPlan;
+  updatePilotScoping: (patch: Partial<PilotScopingPlan>) => void;
+  backendMode: BackendConnectionMode;
+  backendUrl: string;
+  reconnectBackend: (customUrl?: string) => Promise<boolean>;
   toasts: ToastMessage[];
   dismissToast: (id: string) => void;
   pushToast: (toast: Omit<ToastMessage, 'id'>) => void;
@@ -66,7 +87,7 @@ interface DemoStateContextValue {
   ) => void;
   assignAnalyst: (caseId: string, analyst: string) => void;
   updateFraudStatus: (caseId: string, status: FraudStatus) => void;
-  addCaseNote: (caseId: string, author: string, text: string) => void;
+  addCaseNote: (caseId: string, author: string, text: string) => boolean;
   updateCasePriority: (caseId: string, priority: CasePriority) => void;
   updateCaseDecision: (caseId: string, decision: string) => void;
   updateTradingAlertStatus: (
@@ -83,7 +104,7 @@ function makeId(prefix: string): string {
   return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 }
 
-function loadInitialState(): PersistedState {
+function loadLocalFallbackState(): PersistedState {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (raw) {
@@ -104,11 +125,17 @@ function loadInitialState(): PersistedState {
           activeCaseId: parsed.activeCaseId || parsed.cases[0].id,
           extraScreenedCalls:
             typeof parsed.extraScreenedCalls === 'number' ? parsed.extraScreenedCalls : 0,
+          webhookLogs: Array.isArray(parsed.webhookLogs)
+            ? parsed.webhookLogs
+            : INITIAL_WEBHOOK_LOGS,
+          pilotScoping: parsed.pilotScoping
+            ? { ...INITIAL_PILOT_SCOPING, ...parsed.pilotScoping }
+            : INITIAL_PILOT_SCOPING,
         };
       }
     }
   } catch {
-    // Fallback cleanly to seeded demo state if storage is unavailable or corrupted
+    // Fallback cleanly to seeded demo state
   }
   return {
     cases: INITIAL_CASES,
@@ -116,11 +143,13 @@ function loadInitialState(): PersistedState {
     calculatorInputs: INITIAL_CALCULATOR_INPUTS,
     activeCaseId: INITIAL_CASES[0].id,
     extraScreenedCalls: 0,
+    webhookLogs: INITIAL_WEBHOOK_LOGS,
+    pilotScoping: INITIAL_PILOT_SCOPING,
   };
 }
 
 export function DemoStateProvider({ children }: { children: React.ReactNode }) {
-  const initial = useMemo(() => loadInitialState(), []);
+  const initial = useMemo(() => loadLocalFallbackState(), []);
   const [activeModule, setActiveModule] = useState<ModuleId>('overview');
   const [cases, setCases] = useState<DemoCase[]>(initial.cases);
   const [tradingAlerts, setTradingAlerts] = useState<TradingAlert[]>(initial.tradingAlerts);
@@ -129,8 +158,117 @@ export function DemoStateProvider({ children }: { children: React.ReactNode }) {
   );
   const [activeCaseId, setActiveCaseId] = useState<string>(initial.activeCaseId);
   const [extraScreenedCalls, setExtraScreenedCalls] = useState<number>(initial.extraScreenedCalls);
+  const [webhookLogs, setWebhookLogs] = useState<WebhookLogEntry[]>(initial.webhookLogs);
+  const [pilotScoping, setPilotScoping] = useState<PilotScopingPlan>(initial.pilotScoping);
+  const [backendMode, setBackendMode] = useState<BackendConnectionMode>('checking');
+  const [backendUrl, setBackendUrl] = useState<string>(() => getConfiguredApiBaseUrl());
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
+  const calcSyncTimer = useRef<number | null>(null);
+  const pendingCalcPatchRef = useRef<Partial<LossCalculatorInputs>>({});
+  const pilotSyncTimer = useRef<number | null>(null);
+  const pendingPilotPatchRef = useRef<Partial<PilotScopingPlan>>({});
+  const sseRef = useRef<EventSource | null>(null);
+
+  const dismissToast = useCallback((id: string) => {
+    setToasts((prev) => prev.filter((item) => item.id !== id));
+  }, []);
+
+  const pushToast = useCallback((toast: Omit<ToastMessage, 'id'>) => {
+    const id = makeId('toast');
+    setToasts((prev) => [...prev.slice(-3), { ...toast, id }]);
+    window.setTimeout(() => {
+      setToasts((prev) => prev.filter((item) => item.id !== id));
+    }, 4800);
+  }, []);
+
+  const applySnapshot = useCallback((snap: DemoSnapshot, preserveSelectedCase = true) => {
+    setCases(snap.cases);
+    setTradingAlerts(snap.tradingAlerts);
+    if (Object.keys(pendingCalcPatchRef.current).length === 0) {
+      setCalculatorInputs(snap.calculatorInputs);
+    }
+    setExtraScreenedCalls(snap.extraScreenedCalls);
+    setWebhookLogs(snap.webhookLogs);
+    if (Object.keys(pendingPilotPatchRef.current).length === 0) {
+      setPilotScoping(snap.pilotScoping);
+    }
+    setActiveCaseId((current) => {
+      if (preserveSelectedCase && snap.cases.some((c) => c.id === current)) {
+        return current;
+      }
+      return snap.activeCaseId || snap.cases[0]?.id || 'CASE-2026-1042';
+    });
+  }, []);
+
+  const connectSse = useCallback(() => {
+    if (typeof EventSource === 'undefined') return;
+    if (sseRef.current) {
+      sseRef.current.close();
+      sseRef.current = null;
+    }
+    try {
+      const es = new EventSource(buildApiUrl('/api/events'));
+      es.addEventListener('state_updated', () => {
+        backendApi
+          .getState()
+          .then((snap) => applySnapshot(snap, true))
+          .catch(() => {
+            // Ignore transient SSE refresh errors
+          });
+      });
+      sseRef.current = es;
+    } catch {
+      // Ignore EventSource failures in unsupported environments
+    }
+  }, [applySnapshot]);
+
+  const reconnectBackend = useCallback(
+    async (customUrl?: string): Promise<boolean> => {
+      if (customUrl !== undefined) {
+        setConfiguredApiBaseUrl(customUrl);
+        setBackendUrl(getConfiguredApiBaseUrl());
+      }
+      setBackendMode('checking');
+      try {
+        const snap = await backendApi.getState();
+        applySnapshot(snap, false);
+        setBackendMode('connected');
+        connectSse();
+        return true;
+      } catch {
+        if (sseRef.current) {
+          sseRef.current.close();
+          sseRef.current = null;
+        }
+        setBackendMode('static-fallback');
+        return false;
+      }
+    },
+    [applySnapshot, connectSse],
+  );
+
+  useEffect(() => {
+    if (typeof fetch === 'undefined') {
+      setBackendMode('static-fallback');
+      return;
+    }
+    void reconnectBackend();
+    return () => {
+      if (sseRef.current) {
+        sseRef.current.close();
+        sseRef.current = null;
+      }
+      if (calcSyncTimer.current !== null) {
+        window.clearTimeout(calcSyncTimer.current);
+      }
+      if (pilotSyncTimer.current !== null) {
+        window.clearTimeout(pilotSyncTimer.current);
+      }
+    };
+  }, [reconnectBackend]);
+
+  // Persist local mirror cleanly so static fallback always remains up to date
   useEffect(() => {
     try {
       const payload: PersistedState = {
@@ -139,28 +277,42 @@ export function DemoStateProvider({ children }: { children: React.ReactNode }) {
         calculatorInputs,
         activeCaseId,
         extraScreenedCalls,
+        webhookLogs,
+        pilotScoping,
       };
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
     } catch {
-      // Ignore storage quota errors in demo mode
+      // Ignore storage quota errors
     }
-  }, [cases, tradingAlerts, calculatorInputs, activeCaseId, extraScreenedCalls]);
-
-  const dismissToast = (id: string) => {
-    setToasts((prev) => prev.filter((item) => item.id !== id));
-  };
-
-  const pushToast = (toast: Omit<ToastMessage, 'id'>) => {
-    const id = makeId('toast');
-    setToasts((prev) => [...prev.slice(-3), { ...toast, id }]);
-    window.setTimeout(() => {
-      setToasts((prev) => prev.filter((item) => item.id !== id));
-    }, 4800);
-  };
+  }, [
+    cases,
+    tradingAlerts,
+    calculatorInputs,
+    activeCaseId,
+    extraScreenedCalls,
+    webhookLogs,
+    pilotScoping,
+  ]);
 
   const activeCase = useMemo(
     () => cases.find((item) => item.id === activeCaseId) ?? cases[0],
     [cases, activeCaseId],
+  );
+
+  const checkGuardrail = useCallback(
+    (text: string): boolean => {
+      const check = validateNoSecrets(text);
+      if (!check.safe) {
+        pushToast({
+          title: 'Security Policy Blocked Input',
+          detail: check.reason,
+          tone: 'danger',
+        });
+        return false;
+      }
+      return true;
+    },
+    [pushToast],
   );
 
   const appendTimelineToCase = (
@@ -176,6 +328,39 @@ export function DemoStateProvider({ children }: { children: React.ReactNode }) {
       ...target,
       timeline: [newEvent, ...target.timeline],
     };
+  };
+
+  const appendLocalWebhook = (
+    eventType: string,
+    targetCase: DemoCase,
+    targetChannel: string,
+    extra: Record<string, unknown>,
+  ) => {
+    const timestamp = formatCurrentTimeLabel();
+    const entry: WebhookLogEntry = {
+      id: `WH-${1001 + webhookLogs.length}`,
+      timestamp,
+      eventType,
+      caseId: targetCase.id,
+      customerRef: targetCase.customerRef,
+      targetChannel,
+      payloadJson: JSON.stringify(
+        {
+          notice: 'SIMULATED_LOCAL_WEBHOOK_NO_EXTERNAL_CALL',
+          signalLabel: 'SIMULATED DEMO SIGNAL',
+          eventType,
+          caseId: targetCase.id,
+          customerRef: targetCase.customerRef,
+          timestamp,
+          advisoryOnly: true,
+          ...extra,
+        },
+        null,
+        2,
+      ),
+      simulatedOnly: true,
+    };
+    setWebhookLogs((prev) => [entry, ...prev].slice(0, 25));
   };
 
   const ensureTradingAlertForCase = (
@@ -213,6 +398,20 @@ export function DemoStateProvider({ children }: { children: React.ReactNode }) {
       };
       return [created, ...prev];
     });
+  };
+
+  const syncWithBackend = (promise: Promise<{ snapshot: DemoSnapshot }>) => {
+    promise
+      .then((res) => {
+        applySnapshot(res.snapshot, true);
+      })
+      .catch((err) => {
+        pushToast({
+          title: 'Backend Sync Notice',
+          detail: err instanceof Error ? err.message : 'Action applied locally.',
+          tone: 'warning',
+        });
+      });
   };
 
   const triggerSignal = (
@@ -259,12 +458,26 @@ export function DemoStateProvider({ children }: { children: React.ReactNode }) {
       }),
     );
 
-    if (autoNotifyOps && signalState === 'red' && targetCase) {
-      ensureTradingAlertForCase(
+    if (targetCase) {
+      appendLocalWebhook(
+        `neurocall.simulated_signal.${signalState}`,
         targetCase,
-        'New',
-        'Auto-notified on simulated Red signal trigger — review notification only.',
+        autoNotifyOps && signalState === 'red'
+          ? 'Fraud Ops Queue + Trading Review Webhook (Simulated)'
+          : 'Support Desktop Event Stream (Simulated)',
+        { signalState, sourceModule, autoNotifyOps },
       );
+      if (autoNotifyOps && signalState === 'red') {
+        ensureTradingAlertForCase(
+          targetCase,
+          'New',
+          'Auto-notified on simulated Red signal trigger — review notification only.',
+        );
+      }
+    }
+
+    if (backendMode === 'connected') {
+      syncWithBackend(backendApi.triggerSignal(caseId, signalState, sourceModule, autoNotifyOps));
     }
 
     pushToast({
@@ -304,6 +517,11 @@ export function DemoStateProvider({ children }: { children: React.ReactNode }) {
         );
       }),
     );
+
+    if (backendMode === 'connected') {
+      syncWithBackend(backendApi.updateCallStatus(caseId, status));
+    }
+
     pushToast({
       title: `Call state: ${labels[status]}`,
       detail: `Updated ${caseId} (Demo Simulation).`,
@@ -312,6 +530,7 @@ export function DemoStateProvider({ children }: { children: React.ReactNode }) {
   };
 
   const pauseSensitiveChanges = (caseId: string, sourceModule = 'Live Calls') => {
+    const targetCase = cases.find((c) => c.id === caseId);
     setCases((prev) =>
       prev.map((c) => {
         if (c.id !== caseId) return c;
@@ -338,6 +557,20 @@ export function DemoStateProvider({ children }: { children: React.ReactNode }) {
         });
       }),
     );
+
+    if (targetCase) {
+      appendLocalWebhook(
+        'exchange.recovery.sensitive_changes_paused',
+        targetCase,
+        'Account-Recovery Audit Stream (Simulated)',
+        { sensitiveChangesPaused: true },
+      );
+    }
+
+    if (backendMode === 'connected') {
+      syncWithBackend(backendApi.pauseSensitiveChanges(caseId, sourceModule));
+    }
+
     pushToast({
       title: 'Sensitive changes paused (Demo State)',
       detail: `No account changes were made for ${caseId}. Independent verification required.`,
@@ -378,6 +611,16 @@ export function DemoStateProvider({ children }: { children: React.ReactNode }) {
         'Escalated',
         'Escalated from Support Desk — review notification only (no automated trading lock).',
       );
+      appendLocalWebhook(
+        'fraud_ops.case.escalated',
+        targetCase,
+        'Fraud Ops + Trading Review Webhook (Simulated)',
+        { priority: 'Critical', fraudStatus: 'Escalated', reviewNotificationOnly: true },
+      );
+    }
+
+    if (backendMode === 'connected') {
+      syncWithBackend(backendApi.escalateCase(caseId));
     }
 
     pushToast({
@@ -413,6 +656,11 @@ export function DemoStateProvider({ children }: { children: React.ReactNode }) {
       }),
     );
     setActiveCaseId(caseId);
+
+    if (backendMode === 'connected') {
+      syncWithBackend(backendApi.replayCall(caseId));
+    }
+
     pushToast({
       title: `Simulated incoming call started for ${caseId}`,
       detail: 'Answer call and trigger a Simulated Demo Signal to run the walkthrough.',
@@ -421,6 +669,28 @@ export function DemoStateProvider({ children }: { children: React.ReactNode }) {
   };
 
   const launchNewScenarioCall = () => {
+    if (backendMode === 'connected') {
+      backendApi
+        .createNewScenarioCall()
+        .then((res) => {
+          applySnapshot(res.snapshot, false);
+          setActiveCaseId(res.case.id);
+          pushToast({
+            title: `Created simulated call ${res.case.id}`,
+            detail: `Persisted to SQLite and switched workspace to ${res.case.customerRef}.`,
+            tone: 'info',
+          });
+        })
+        .catch((err) => {
+          pushToast({
+            title: 'Could not create call in backend',
+            detail: err instanceof Error ? err.message : 'Request failed.',
+            tone: 'danger',
+          });
+        });
+      return;
+    }
+
     const nextNum = 1043 + extraScreenedCalls;
     const caseId = `CASE-2026-${nextNum}`;
     const customerRef = `DEMO-${nextNum}`;
@@ -497,6 +767,8 @@ export function DemoStateProvider({ children }: { children: React.ReactNode }) {
     status: VerificationStatus,
     note?: string,
   ) => {
+    if (note && !checkGuardrail(note)) return;
+
     const nowLabel = formatCurrentTimeLabel();
     setCases((prev) =>
       prev.map((c) => {
@@ -530,6 +802,10 @@ export function DemoStateProvider({ children }: { children: React.ReactNode }) {
       }),
     );
 
+    if (backendMode === 'connected') {
+      syncWithBackend(backendApi.updateVerificationItem(caseId, checkId, status, note));
+    }
+
     pushToast({
       title: `Verification check marked ${status}`,
       detail: `Logged to ${caseId} timeline.`,
@@ -553,6 +829,11 @@ export function DemoStateProvider({ children }: { children: React.ReactNode }) {
         );
       }),
     );
+
+    if (backendMode === 'connected') {
+      syncWithBackend(backendApi.updateFraudMetadata(caseId, { assignedAnalyst: analyst }));
+    }
+
     pushToast({
       title: `Assigned ${analyst}`,
       detail: `Case ${caseId} updated.`,
@@ -599,12 +880,22 @@ export function DemoStateProvider({ children }: { children: React.ReactNode }) {
         'Escalated',
         'Escalated via Fraud Centre — simulated review notification.',
       );
+      appendLocalWebhook(
+        'fraud_ops.case.escalated',
+        targetCase,
+        'Fraud Ops + Trading Review Webhook (Simulated)',
+        { fraudStatus: 'Escalated' },
+      );
     } else if (targetCase && status === 'False Alarm') {
       ensureTradingAlertForCase(
         targetCase,
         'Cleared',
         'Cleared following False Alarm resolution in Fraud Centre.',
       );
+    }
+
+    if (backendMode === 'connected') {
+      syncWithBackend(backendApi.updateFraudMetadata(caseId, { fraudStatus: status }));
     }
 
     pushToast({
@@ -619,9 +910,11 @@ export function DemoStateProvider({ children }: { children: React.ReactNode }) {
     });
   };
 
-  const addCaseNote = (caseId: string, author: string, text: string) => {
+  const addCaseNote = (caseId: string, author: string, text: string): boolean => {
     const trimmed = text.trim();
-    if (!trimmed) return;
+    if (!trimmed) return false;
+    if (!checkGuardrail(trimmed)) return false;
+
     const nowLabel = formatCurrentTimeLabel();
     setCases((prev) =>
       prev.map((c) => {
@@ -644,11 +937,17 @@ export function DemoStateProvider({ children }: { children: React.ReactNode }) {
         );
       }),
     );
+
+    if (backendMode === 'connected') {
+      syncWithBackend(backendApi.addCaseNote(caseId, author, trimmed));
+    }
+
     pushToast({
       title: 'Note saved to case',
       detail: `Added to ${caseId} event timeline.`,
       tone: 'success',
     });
+    return true;
   };
 
   const updateCasePriority = (caseId: string, priority: CasePriority) => {
@@ -667,6 +966,10 @@ export function DemoStateProvider({ children }: { children: React.ReactNode }) {
         );
       }),
     );
+
+    if (backendMode === 'connected') {
+      syncWithBackend(backendApi.updateFraudMetadata(caseId, { priority }));
+    }
   };
 
   const updateCaseDecision = (caseId: string, decision: string) => {
@@ -685,6 +988,11 @@ export function DemoStateProvider({ children }: { children: React.ReactNode }) {
         );
       }),
     );
+
+    if (backendMode === 'connected') {
+      syncWithBackend(backendApi.updateFraudMetadata(caseId, { finalDecision: decision }));
+    }
+
     pushToast({
       title: 'Case decision updated',
       detail: decision,
@@ -697,6 +1005,8 @@ export function DemoStateProvider({ children }: { children: React.ReactNode }) {
     status: TradingAlertStatus,
     opsNote?: string,
   ) => {
+    if (opsNote && !checkGuardrail(opsNote)) return;
+
     const nowLabel = formatCurrentTimeLabel();
     const targetAlert = tradingAlerts.find((a) => a.id === alertId);
     const linkedCaseId = targetAlert?.caseId ?? '';
@@ -733,6 +1043,10 @@ export function DemoStateProvider({ children }: { children: React.ReactNode }) {
       );
     }
 
+    if (backendMode === 'connected') {
+      syncWithBackend(backendApi.updateTradingAlert(alertId, status, opsNote));
+    }
+
     pushToast({
       title: `Alert ${alertId}: ${status}`,
       detail: 'Simulated review status synced with case timeline.',
@@ -743,10 +1057,34 @@ export function DemoStateProvider({ children }: { children: React.ReactNode }) {
 
   const updateCalculatorInputs = (patch: Partial<LossCalculatorInputs>) => {
     setCalculatorInputs((prev) => ({ ...prev, ...patch }));
+    if (backendMode === 'connected') {
+      pendingCalcPatchRef.current = { ...pendingCalcPatchRef.current, ...patch };
+      if (calcSyncTimer.current !== null) {
+        window.clearTimeout(calcSyncTimer.current);
+      }
+      calcSyncTimer.current = window.setTimeout(() => {
+        const merged = { ...pendingCalcPatchRef.current };
+        pendingCalcPatchRef.current = {};
+        calcSyncTimer.current = null;
+        backendApi.updateCalculator(merged).catch(() => {
+          // Non-fatal in background sync
+        });
+      }, 150);
+    }
   };
 
   const resetCalculatorInputs = () => {
+    if (calcSyncTimer.current !== null) {
+      window.clearTimeout(calcSyncTimer.current);
+      calcSyncTimer.current = null;
+    }
+    pendingCalcPatchRef.current = {};
     setCalculatorInputs(INITIAL_CALCULATOR_INPUTS);
+    if (backendMode === 'connected') {
+      backendApi.resetCalculator().catch(() => {
+        // Non-fatal
+      });
+    }
     pushToast({
       title: 'Calculator assumptions reset',
       detail: 'Restored default illustrative GBP assumptions.',
@@ -754,7 +1092,42 @@ export function DemoStateProvider({ children }: { children: React.ReactNode }) {
     });
   };
 
+  const updatePilotScoping = (patch: Partial<PilotScopingPlan>) => {
+    if (patch.exchangeProfile && !checkGuardrail(patch.exchangeProfile)) return;
+    if (patch.successCriteriaNote && !checkGuardrail(patch.successCriteriaNote)) return;
+
+    setPilotScoping((prev) => ({
+      ...prev,
+      ...patch,
+      updatedAt: formatCurrentTimeLabel(),
+    }));
+    if (backendMode === 'connected') {
+      pendingPilotPatchRef.current = { ...pendingPilotPatchRef.current, ...patch };
+      if (pilotSyncTimer.current !== null) {
+        window.clearTimeout(pilotSyncTimer.current);
+      }
+      pilotSyncTimer.current = window.setTimeout(() => {
+        const merged = { ...pendingPilotPatchRef.current };
+        pendingPilotPatchRef.current = {};
+        pilotSyncTimer.current = null;
+        backendApi.updatePilotScoping(merged).catch(() => {
+          // Non-fatal
+        });
+      }, 150);
+    }
+  };
+
   const resetDemoData = () => {
+    if (calcSyncTimer.current !== null) {
+      window.clearTimeout(calcSyncTimer.current);
+      calcSyncTimer.current = null;
+    }
+    if (pilotSyncTimer.current !== null) {
+      window.clearTimeout(pilotSyncTimer.current);
+      pilotSyncTimer.current = null;
+    }
+    pendingCalcPatchRef.current = {};
+    pendingPilotPatchRef.current = {};
     try {
       window.localStorage.removeItem(STORAGE_KEY);
     } catch {
@@ -765,6 +1138,18 @@ export function DemoStateProvider({ children }: { children: React.ReactNode }) {
     setCalculatorInputs(INITIAL_CALCULATOR_INPUTS);
     setActiveCaseId(INITIAL_CASES[0].id);
     setExtraScreenedCalls(0);
+    setWebhookLogs(INITIAL_WEBHOOK_LOGS);
+    setPilotScoping(INITIAL_PILOT_SCOPING);
+
+    if (backendMode === 'connected') {
+      backendApi
+        .resetDemo()
+        .then((snap) => applySnapshot(snap, false))
+        .catch(() => {
+          // Local reset already completed
+        });
+    }
+
     pushToast({
       title: 'Demo environment reset',
       detail: 'All simulated calls, verification checklists, alerts, and cases restored.',
@@ -786,6 +1171,12 @@ export function DemoStateProvider({ children }: { children: React.ReactNode }) {
         updateCalculatorInputs,
         resetCalculatorInputs,
         extraScreenedCalls,
+        webhookLogs,
+        pilotScoping,
+        updatePilotScoping,
+        backendMode,
+        backendUrl,
+        reconnectBackend,
         toasts,
         dismissToast,
         pushToast,

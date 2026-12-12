@@ -14,7 +14,8 @@ import type { SignalState } from '../types/demo';
 import { SIGNAL_META } from '../utils/formatters';
 
 export function SignalDemoModule() {
-  const { activeCase, triggerSignal, setActiveModule, escalateFromSupport } = useDemoState();
+  const { activeCase, triggerSignal, setActiveModule, escalateFromSupport, webhookLogs } =
+    useDemoState();
   const [autoNotifyOnRed, setAutoNotifyOnRed] = useState(true);
 
   const currentMeta = SIGNAL_META[activeCase.signalState];
@@ -303,6 +304,45 @@ export function SignalDemoModule() {
             >
               {JSON.stringify(mockPayload, null, 2)}
             </pre>
+          </section>
+
+          <section className="card">
+            <div className="card-header">
+              <div>
+                <h2 className="card-title">Simulated Webhook / SIEM Event Log ({webhookLogs.length})</h2>
+                <p className="card-subtitle">
+                  Audit log of simulated outbound webhook dispatches persisted in SQLite — no
+                  external network call is ever fired.
+                </p>
+              </div>
+              <span className="badge badge-neutral">Simulated Local Log Only</span>
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10, maxHeight: 260, overflowY: 'auto' }}>
+              {webhookLogs.map((entry) => (
+                <div
+                  key={entry.id}
+                  style={{
+                    border: '1px solid var(--border-subtle)',
+                    borderRadius: 10,
+                    padding: '10px 12px',
+                    background: 'var(--bg-subtle)',
+                    fontSize: '0.82rem',
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+                    <strong className="tabular">
+                      {entry.id} · {entry.eventType}
+                    </strong>
+                    <span className="tabular" style={{ color: 'var(--ink-muted)' }}>
+                      {entry.timestamp}
+                    </span>
+                  </div>
+                  <div style={{ color: 'var(--ink-muted)', marginTop: 2 }}>
+                    Target: {entry.targetChannel} · Case: {entry.caseId} ({entry.customerRef})
+                  </div>
+                </div>
+              ))}
+            </div>
           </section>
         </div>
       </div>

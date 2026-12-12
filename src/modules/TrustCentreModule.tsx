@@ -1,16 +1,61 @@
 import {
   AlertTriangle,
+  ClipboardCheck,
+  Download,
   ExternalLink,
   FileText,
   Lock,
   ShieldCheck,
   ShieldOff,
 } from 'lucide-react';
+import { buildApiUrl } from '../api/client';
+import { useDemoState } from '../context/DemoStateContext';
+import { buildPilotBriefMarkdown, triggerTextDownload } from '../utils/exports';
 
 const PODONOS_URL =
   'https://www.podonos.com/blog/audio-deepfake-detection-benchmark-neural-defend-leads';
 
+const PILOT_WORKFLOW_OPTIONS = [
+  '2FA Reset & Stolen-Phone Recovery Queue',
+  'Registered Phone Number Changes',
+  'Independent Trusted-Channel Verification Alignment',
+  'Fraud & Trading Ops Review Notification Routing',
+  'Post-Call Case Timeline & Audit Export',
+];
+
 export function TrustCentreModule() {
+  const { pilotScoping, updatePilotScoping, calculatorInputs, backendMode, pushToast } =
+    useDemoState();
+
+  const toggleWorkflow = (item: string) => {
+    const exists = pilotScoping.includedWorkflows.includes(item);
+    const next = exists
+      ? pilotScoping.includedWorkflows.filter((w) => w !== item)
+      : [...pilotScoping.includedWorkflows, item];
+    updatePilotScoping({ includedWorkflows: next });
+  };
+
+  const handleDownloadPilotBrief = () => {
+    if (backendMode === 'connected') {
+      window.open(buildApiUrl('/api/pilot-scoping/export'), '_blank', 'noopener,noreferrer');
+      pushToast({
+        title: 'Exported Controlled Pilot Brief (.md)',
+        detail: 'Generated directly from saved SQLite pilot parameters.',
+        tone: 'success',
+      });
+      return;
+    }
+    triggerTextDownload(
+      'neurocall-controlled-pilot-brief.md',
+      buildPilotBriefMarkdown(pilotScoping, calculatorInputs),
+      'text/markdown;charset=utf-8',
+    );
+    pushToast({
+      title: 'Downloaded Controlled Pilot Brief (.md)',
+      detail: 'Generated locally from pilot scoping & calculator assumptions.',
+      tone: 'success',
+    });
+  };
   return (
     <>
       <div className="section-header">
@@ -244,6 +289,154 @@ export function TrustCentreModule() {
           </p>
         </div>
       </div>
+
+      {/* Interactive Controlled Pilot Scoping Worksheet */}
+      <section className="card-lavender" aria-labelledby="pilot-scoping-heading">
+        <div className="card-header">
+          <div>
+            <p className="eyebrow" style={{ marginBottom: 4 }}>
+              Controlled Pilot Builder · Persisted in Backend
+            </p>
+            <h2 id="pilot-scoping-heading" className="card-title" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <ClipboardCheck size={19} color="var(--violet-600)" aria-hidden="true" />
+              Controlled Pilot Scoping Worksheet
+            </h2>
+            <p className="card-subtitle">
+              Capture non-PII pilot evaluation parameters with a Head of Fraud Prevention and export
+              a structured scoping brief combining workflow scope with buyer assumptions.
+            </p>
+          </div>
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={handleDownloadPilotBrief}
+          >
+            <Download size={15} aria-hidden="true" />
+            Download Pilot Brief (.md)
+          </button>
+        </div>
+
+        <div className="grid-2">
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+            <div className="field">
+              <label htmlFor="pilot-exchange-profile" className="field-label">
+                Exchange / Desk Profile (No Real Customer PII)
+              </label>
+              <input
+                id="pilot-exchange-profile"
+                type="text"
+                className="input"
+                value={pilotScoping.exchangeProfile}
+                onChange={(e) => updatePilotScoping({ exchangeProfile: e.target.value })}
+              />
+            </div>
+
+            <div className="field">
+              <label htmlFor="pilot-eval-mode" className="field-label">
+                Pilot Evaluation Mode
+              </label>
+              <select
+                id="pilot-eval-mode"
+                className="select"
+                value={pilotScoping.evaluationMode}
+                onChange={(e) =>
+                  updatePilotScoping({
+                    evaluationMode: e.target.value as typeof pilotScoping.evaluationMode,
+                  })
+                }
+              >
+                <option value="Shadow Mode (Recorded Audio)">Shadow Mode (Recorded Audio)</option>
+                <option value="Controlled Live Queue (Advisory Banner)">
+                  Controlled Live Queue (Advisory Banner)
+                </option>
+              </select>
+            </div>
+
+            <div className="grid-2" style={{ gap: 12 }}>
+              <div className="field">
+                <label htmlFor="pilot-daily-volume" className="field-label">
+                  Daily Recovery Call Volume
+                </label>
+                <input
+                  id="pilot-daily-volume"
+                  type="number"
+                  min={0}
+                  step={10}
+                  className="input tabular"
+                  value={pilotScoping.dailyRecoveryCallVolume}
+                  onChange={(e) =>
+                    updatePilotScoping({
+                      dailyRecoveryCallVolume: Math.max(0, Number(e.target.value) || 0),
+                    })
+                  }
+                />
+              </div>
+
+              <div className="field">
+                <label htmlFor="pilot-duration-weeks" className="field-label">
+                  Target Duration (Weeks)
+                </label>
+                <input
+                  id="pilot-duration-weeks"
+                  type="number"
+                  min={1}
+                  max={52}
+                  className="input tabular"
+                  value={pilotScoping.targetDurationWeeks}
+                  onChange={(e) =>
+                    updatePilotScoping({
+                      targetDurationWeeks: Math.max(1, Number(e.target.value) || 1),
+                    })
+                  }
+                />
+              </div>
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+            <div className="field">
+              <span className="field-label">Workflows Included in Pilot Scope</span>
+              <div
+                style={{
+                  background: '#ffffff',
+                  border: '1px solid var(--border-subtle)',
+                  borderRadius: 12,
+                  padding: 12,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 8,
+                }}
+              >
+                {PILOT_WORKFLOW_OPTIONS.map((item) => (
+                  <label
+                    key={item}
+                    style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.85rem' }}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={pilotScoping.includedWorkflows.includes(item)}
+                      onChange={() => toggleWorkflow(item)}
+                    />
+                    <span>{item}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+
+            <div className="field">
+              <label htmlFor="pilot-success-notes" className="field-label">
+                Evaluation Success Criteria &amp; Caveats
+              </label>
+              <textarea
+                id="pilot-success-notes"
+                className="textarea"
+                value={pilotScoping.successCriteriaNote}
+                onChange={(e) => updatePilotScoping({ successCriteriaNote: e.target.value })}
+              />
+            </div>
+          </div>
+        </div>
+      </section>
     </>
   );
 }

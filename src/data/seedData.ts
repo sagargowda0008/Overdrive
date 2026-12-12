@@ -1,9 +1,11 @@
 import type {
   DemoCase,
   LossCalculatorInputs,
+  PilotScopingPlan,
   TradingAlert,
   VerificationItem,
-} from '../types/demo';
+  WebhookLogEntry,
+} from '../types/demo.ts';
 
 export const ANALYST_OPTIONS = [
   'Unassigned',
@@ -492,3 +494,65 @@ export const INITIAL_TRADING_ALERTS: TradingAlert[] = [
     opsNote: 'Cleared by Escalations Desk after all 4 independent checks passed.',
   },
 ];
+
+export const INITIAL_WEBHOOK_LOGS: WebhookLogEntry[] = [
+  {
+    id: 'WH-1001',
+    timestamp: '12:45:09 GMT (Demo)',
+    eventType: 'neurocall.simulated_signal.red',
+    caseId: 'CASE-2026-1041',
+    customerRef: 'DEMO-1041',
+    targetChannel: 'Fraud Ops Queue + Trading Review Webhook (Simulated)',
+    payloadJson: JSON.stringify(
+      {
+        notice: 'SIMULATED_LOCAL_WEBHOOK_NO_EXTERNAL_CALL',
+        signalLabel: 'SIMULATED DEMO SIGNAL',
+        caseId: 'CASE-2026-1041',
+        customerRef: 'DEMO-1041',
+        signalState: 'red',
+        advisoryOnly: true,
+      },
+      null,
+      2,
+    ),
+    simulatedOnly: true,
+  },
+  {
+    id: 'WH-1002',
+    timestamp: '10:16:04 GMT (Demo)',
+    eventType: 'neurocall.simulated_signal.amber',
+    caseId: 'CASE-2026-1040',
+    customerRef: 'DEMO-1040',
+    targetChannel: 'Fraud Ops Queue (Simulated)',
+    payloadJson: JSON.stringify(
+      {
+        notice: 'SIMULATED_LOCAL_WEBHOOK_NO_EXTERNAL_CALL',
+        signalLabel: 'SIMULATED DEMO SIGNAL',
+        caseId: 'CASE-2026-1040',
+        customerRef: 'DEMO-1040',
+        signalState: 'amber',
+        advisoryOnly: true,
+      },
+      null,
+      2,
+    ),
+    simulatedOnly: true,
+  },
+];
+
+export const INITIAL_PILOT_SCOPING: PilotScopingPlan = {
+  exchangeProfile: 'UK Digital-Asset Exchange (Demo Prospect)',
+  evaluationMode: 'Shadow Mode (Recorded Audio)',
+  dailyRecoveryCallVolume: 180,
+  targetDurationWeeks: 4,
+  includedWorkflows: [
+    '2FA Reset & Stolen-Phone Recovery Queue',
+    'Registered Phone Number Changes',
+    'Independent Trusted-Channel Verification Alignment',
+    'Fraud & Trading Ops Review Notification Routing',
+  ],
+  successCriteriaNote:
+    'Measure false-positive alert friction, telephony codec behaviour, and agent escalation turnaround in a controlled UK shadow pilot before live advisory rollout.',
+  updatedAt: 'Initialised (Demo)',
+};
+
