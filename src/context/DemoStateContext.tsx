@@ -249,7 +249,12 @@ export function DemoStateProvider({ children }: { children: React.ReactNode }) {
   );
 
   useEffect(() => {
-    if (typeof fetch === 'undefined') {
+    if (
+      typeof fetch === 'undefined' ||
+      (typeof window !== 'undefined' &&
+        window.location.hostname.endsWith('.github.io') &&
+        !getConfiguredApiBaseUrl())
+    ) {
       setBackendMode('static-fallback');
       return;
     }
