@@ -1,0 +1,57 @@
+:root {
+  /* Surfaces */
+  --bg-page: #ffffff;
+  --bg-lavender: #f6f4ff;
+  --bg-lavender-soft: #f9f8ff;
+  --bg-lavender-tint: #efeafe;
+  --bg-surface: #ffffff;
+  --bg-subtle: #f8fafc;
+
+  /* Ink / Typography */
+  --ink-primary: #0b1026;
+  --ink-secondary: #1e2542;
+  --ink-muted: #525972;
+  --ink-subtle: #6e758f;
+
+  /* Brand Accents (Neural Defend / NeuroCall Concept Palette) */
+  --violet-600: #6d28d9;
+  --violet-700: #5b21b6;
+  --violet-500: #7c3aed;
+  --violet-100: #f3eefe;
+  --violet-200: #dfd5fd;
+
+  --blue-600: #2563eb;
+  --blue-700: #1d4ed8;
+  --blue-100: #eff6ff;
+  --blue-200: #bfdbfe;
+
+  /* Semantic Status */
+  --green-700: #047857;
+  --green-100: #ecfdf5;
+  --green-200: #a7f3d0;
+
+  --amber-700: #b45309;
+  --amber-100: #fffbeb;
+  --amber-200: #fde68a;
+
+  --red-700: #b91c1c;
+  --red-100: #fef2f2;
+  --red-200: #fecaca;
+
+  /* Borders & Elevation */
+  --border-subtle: #e4e0f5;
+  --border-strong: #cfc8ee;
+  --shadow-card: 0 2px 10px rgba(11, 16, 38, 0.04);
+  --shadow-elevated: 0 8px 24px rgba(11, 16, 38, 0.08);
+
+  /* Radii & Spacing */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-pill: 999px;
+
+  /* Typography */
+  --font-sans: 'Inter', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI',
+    Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+  --font-mono: 'SFMono-Regular', ui-monospace, Menlo, Monaco, Consolas, monospace;
+}
