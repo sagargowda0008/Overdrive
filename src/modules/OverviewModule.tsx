@@ -5,8 +5,10 @@ import {
   BadgeCheck,
   BellRing,
   Calculator,
+  CheckCircle2,
   Info,
   KeyRound,
+  Lock,
   PauseCircle,
   PhoneCall,
   PhoneOff,
@@ -16,6 +18,8 @@ import {
   ShieldCheck,
   UserCheck,
 } from 'lucide-react';
+import heroVoiceShield from '../assets/hero-voice-shield.jpg';
+import { CircularGauge } from '../components/common/CircularGauge';
 import { SignalBadge } from '../components/common/SignalBadge';
 import { useDemoState } from '../context/DemoStateContext';
 import type { LossCalculatorInputs } from '../types/demo';
@@ -88,6 +92,10 @@ export function OverviewModule() {
   ).length;
 
   const activeTradingNotices = tradingAlerts.filter((a) => a.status !== 'Cleared').length;
+  const passedChecksCount = activeCase.verificationChecklist.filter(
+    (v) => v.status === 'passed',
+  ).length;
+  const totalChecksCount = activeCase.verificationChecklist.length;
 
   const calcResults = calculateLossModel(calculatorInputs);
 
@@ -107,16 +115,24 @@ export function OverviewModule() {
 
   return (
     <>
-      {/* Band 1: Neural Defend Concept Hero + Interactive Mobile Call Preview */}
-      <section className="nd-hero-band">
+      {/* Band 1: High-Contrast Midnight-Navy Hero Showcase + Floating Telemetry */}
+      <section className="nd-dark-hero">
         <div>
-          <span className="badge badge-violet" style={{ marginBottom: 14 }}>
+          <span
+            className="badge"
+            style={{
+              marginBottom: 14,
+              background: 'rgba(91, 76, 245, 0.28)',
+              borderColor: 'rgba(196, 181, 253, 0.4)',
+              color: '#ede9fe',
+            }}
+          >
             NeuroCall Concept Demo · UK Digital-Asset Ops
           </span>
-          <h1 className="nd-hero-title">
+          <h1 className="nd-dark-hero-title">
             Detect synthetic voice signals during live account-recovery calls.
           </h1>
-          <p className="page-subtitle" style={{ marginTop: 14 }}>
+          <p className="nd-dark-hero-sub">
             Interactive concept sales demonstration for UK crypto exchanges: surface simulated voice
             risk indicators, pause sensitive 2FA or phone changes, verify independently, and notify
             Fraud &amp; Trading Operations.
@@ -125,7 +141,8 @@ export function OverviewModule() {
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 22 }}>
             <button
               type="button"
-              className="btn btn-dark"
+              className="btn"
+              style={{ background: '#ffffff', color: '#101322', borderColor: '#ffffff' }}
               onClick={() => {
                 replayIncomingCall('CASE-2026-1042');
                 setActiveModule('live-calls');
@@ -136,7 +153,7 @@ export function OverviewModule() {
             </button>
             <button
               type="button"
-              className="btn"
+              className="btn btn-primary"
               onClick={() => setActiveModule('signal-demo')}
             >
               <Activity size={15} aria-hidden="true" />
@@ -145,67 +162,124 @@ export function OverviewModule() {
           </div>
 
           <div className="nd-chip-row">
-            <span className="nd-soft-chip">2FA reset protection</span>
-            <span className="nd-soft-chip">Agent-visible simulated signals</span>
-            <span className="nd-soft-chip">Trusted-channel verification</span>
+            <span
+              className="nd-soft-chip"
+              style={{
+                background: 'rgba(255, 255, 255, 0.08)',
+                borderColor: 'rgba(255, 255, 255, 0.16)',
+                color: '#e2e8f0',
+              }}
+            >
+              2FA reset protection
+            </span>
+            <span
+              className="nd-soft-chip"
+              style={{
+                background: 'rgba(255, 255, 255, 0.08)',
+                borderColor: 'rgba(255, 255, 255, 0.16)',
+                color: '#e2e8f0',
+              }}
+            >
+              Agent-visible simulated signals
+            </span>
+            <span
+              className="nd-soft-chip"
+              style={{
+                background: 'rgba(255, 255, 255, 0.08)',
+                borderColor: 'rgba(255, 255, 255, 0.16)',
+                color: '#e2e8f0',
+              }}
+            >
+              Trusted-channel verification
+            </span>
           </div>
         </div>
 
-        {/* Interactive Phone Call Card matching visual reference */}
-        <div className="nd-phone-card" aria-label="Simulated Incoming Caller Preview">
-          <div className="nd-phone-notch" aria-hidden="true" />
-          <div style={{ fontSize: '0.73rem', fontWeight: 600, color: 'var(--ink-muted)' }}>
-            Incoming simulated call...
-          </div>
-          <div className="nd-phone-avatar" aria-hidden="true">
-            D
-          </div>
-          <div>
-            <div style={{ fontWeight: 700, fontSize: '0.96rem', color: 'var(--ink-primary)' }}>
-              Caller · <span className="tabular">{activeCase.customerRef}</span>
-            </div>
-            <div style={{ fontSize: '0.78rem', color: 'var(--ink-muted)', marginTop: 2 }}>
-              “{activeCase.callerClaim}”
-            </div>
+        {/* Right Hero Visual Stage: Bespoke 3D Acoustic Security Orb + Floating Telemetry Widgets */}
+        <div className="nd-hero-stage">
+          <div className="nd-orb-frame">
+            <img
+              src={heroVoiceShield}
+              alt="Frosted-glass acoustic security orb protecting account recovery"
+              className="nd-orb-img"
+            />
           </div>
 
-          <div className="waveform-bars" style={{ width: '100%', height: 34, margin: '4px 0' }} aria-hidden="true">
-            {[12, 22, 30, 18, 32, 24, 14, 28, 20, 32, 16, 26, 18, 28, 12].map((h, i) => (
-              <div
-                key={i}
-                className="waveform-bar animating"
-                style={{
-                  height: `${h}px`,
-                  animationDelay: `${(i % 5) * 0.16}s`,
-                  backgroundColor:
-                    activeCase.signalState === 'red' ? '#dc2626' : 'var(--violet-600)',
-                }}
+          <div className="nd-floating-widgets">
+            <div className="nd-glass-widget">
+              <CircularGauge
+                value={passedChecksCount}
+                max={totalChecksCount}
+                size={58}
+                strokeWidth={6}
+                accentColor={passedChecksCount === totalChecksCount ? '#059669' : '#5b4cf5'}
+                centerLabel={`${passedChecksCount}/${totalChecksCount}`}
               />
-            ))}
-          </div>
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontSize: '0.68rem', fontWeight: 700, textTransform: 'uppercase', color: 'var(--ink-muted)' }}>
+                  Verification
+                </div>
+                <div style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--ink-primary)' }}>
+                  Trusted Checks
+                </div>
+              </div>
+            </div>
 
-          <SignalBadge state={activeCase.signalState} compact />
-
-          <div className="nd-phone-actions">
-            <button
-              type="button"
-              className="nd-call-circle decline"
-              title="Pause sensitive changes in demo state"
-              aria-label="Pause sensitive changes"
-              onClick={() => pauseSensitiveChanges(activeCase.id, 'Overview')}
-            >
-              <PhoneOff size={18} aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              className="nd-call-circle answer"
-              title="Open Live Calls workspace"
-              aria-label="Open Live Calls workspace"
-              onClick={() => setActiveModule('live-calls')}
-            >
-              <PhoneCall size={18} aria-hidden="true" />
-            </button>
+            <div className="nd-glass-widget">
+              <div
+                style={{
+                  width: 36,
+                  height: 36,
+                  borderRadius: 10,
+                  background: 'var(--violet-100)',
+                  color: 'var(--violet-600)',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  flexShrink: 0,
+                }}
+                aria-hidden="true"
+              >
+                <Lock size={17} />
+              </div>
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontSize: '0.68rem', fontWeight: 700, textTransform: 'uppercase', color: 'var(--ink-muted)' }}>
+                  {activeCase.customerRef}
+                </div>
+                <div style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--ink-primary)' }}>
+                  {activeCase.sensitiveChangesPaused ? 'Changes Paused' : 'Review Ready'}
+                </div>
+              </div>
+            </div>
           </div>
+        </div>
+      </section>
+
+      {/* Indigo Highlight Ribbon */}
+      <section className="nd-accent-ribbon" aria-label="Core Security Guarantees">
+        <div className="nd-ribbon-item">
+          <span className="nd-ribbon-icon" aria-hidden="true">
+            <Lock size={16} />
+          </span>
+          <span>Zero OTPs or Seed Phrases</span>
+        </div>
+        <div className="nd-ribbon-item">
+          <span className="nd-ribbon-icon" aria-hidden="true">
+            <Radio size={16} />
+          </span>
+          <span>Advisory Signal Only</span>
+        </div>
+        <div className="nd-ribbon-item">
+          <span className="nd-ribbon-icon" aria-hidden="true">
+            <BadgeCheck size={16} />
+          </span>
+          <span>Independent Channel Auth</span>
+        </div>
+        <div className="nd-ribbon-item">
+          <span className="nd-ribbon-icon" aria-hidden="true">
+            <ShieldCheck size={16} />
+          </span>
+          <span>Full SQLite Audit Timeline</span>
         </div>
       </section>
 
@@ -441,67 +515,148 @@ export function OverviewModule() {
           </div>
         </div>
 
-        {/* 4-Step Flow Strip */}
-        <div className="grid-4" style={{ marginTop: 20 }}>
-          <button
-            type="button"
-            className="card"
-            style={{ textAlign: 'left', padding: 16 }}
-            onClick={() => setActiveModule('live-calls')}
-          >
-            <span className="nd-step-pill">Step 1</span>
-            <div style={{ fontWeight: 700, marginTop: 10, marginBottom: 4 }}>
-              Stolen-Phone Call
-            </div>
-            <div style={{ fontSize: '0.81rem', color: 'var(--ink-muted)' }}>
-              Caller requests 2FA reset or phone update on `Live Calls`.
-            </div>
-          </button>
+        {/* Connected Workflow Nodes + Midnight-Navy Safeguards + Interactive Phone Card */}
+        <div className="nd-workflow-split" style={{ marginTop: 20 }}>
+          <div className="nd-node-grid">
+            <button
+              type="button"
+              className="nd-node-card"
+              onClick={() => setActiveModule('live-calls')}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%' }}>
+                <span className="nd-node-circle tabular">01</span>
+                <span className="nd-step-pill">Live Calls</span>
+              </div>
+              <div style={{ fontWeight: 700, fontSize: '0.96rem', marginTop: 4 }}>
+                Stolen-Phone Call Intake
+              </div>
+              <div style={{ fontSize: '0.82rem', color: 'var(--ink-muted)' }}>
+                Caller requests 2FA reset or registered phone update; decorative waveform activates.
+              </div>
+            </button>
 
-          <button
-            type="button"
-            className="card"
-            style={{ textAlign: 'left', padding: 16 }}
-            onClick={() => setActiveModule('signal-demo')}
-          >
-            <span className="nd-step-pill">Step 2</span>
-            <div style={{ fontWeight: 700, marginTop: 10, marginBottom: 4 }}>
-              Surface Demo Signal
-            </div>
-            <div style={{ fontSize: '0.81rem', color: 'var(--ink-muted)' }}>
-              Trigger Green / Amber / Red advisory indicators in `Signal Demo`.
-            </div>
-          </button>
+            <button
+              type="button"
+              className="nd-node-card"
+              onClick={() => setActiveModule('signal-demo')}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%' }}>
+                <span className="nd-node-circle tabular">02</span>
+                <span className="nd-step-pill">Signal Demo</span>
+              </div>
+              <div style={{ fontWeight: 700, fontSize: '0.96rem', marginTop: 4 }}>
+                Surface Demo Signal
+              </div>
+              <div style={{ fontSize: '0.82rem', color: 'var(--ink-muted)' }}>
+                Trigger Green, Amber, or Red simulated indicators and log webhook audit events.
+              </div>
+            </button>
 
-          <button
-            type="button"
-            className="card"
-            style={{ textAlign: 'left', padding: 16 }}
-            onClick={() => setActiveModule('verification')}
-          >
-            <span className="nd-step-pill">Step 3</span>
-            <div style={{ fontWeight: 700, marginTop: 10, marginBottom: 4 }}>
-              Verify Independently
-            </div>
-            <div style={{ fontSize: '0.81rem', color: 'var(--ink-muted)' }}>
-              Complete trusted-device, in-app, and backup channel checks.
-            </div>
-          </button>
+            <button
+              type="button"
+              className="nd-node-card"
+              onClick={() => setActiveModule('verification')}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%' }}>
+                <span className="nd-node-circle tabular">03</span>
+                <span className="nd-step-pill">Verification</span>
+              </div>
+              <div style={{ fontWeight: 700, fontSize: '0.96rem', marginTop: 4 }}>
+                Independent Channel Checks
+              </div>
+              <div style={{ fontSize: '0.82rem', color: 'var(--ink-muted)' }}>
+                Approve via enrolled device, passkey, backup channel, and formal KYC workflow.
+              </div>
+            </button>
 
-          <button
-            type="button"
-            className="card"
-            style={{ textAlign: 'left', padding: 16 }}
-            onClick={() => setActiveModule('cases')}
-          >
-            <span className="nd-step-pill">Step 4</span>
-            <div style={{ fontWeight: 700, marginTop: 10, marginBottom: 4 }}>
-              Review Case Timeline
+            <button
+              type="button"
+              className="nd-node-card"
+              onClick={() => setActiveModule('cases')}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%' }}>
+                <span className="nd-node-circle tabular">04</span>
+                <span className="nd-step-pill">Cases</span>
+              </div>
+              <div style={{ fontWeight: 700, fontSize: '0.96rem', marginTop: 4 }}>
+                Review Audit Timeline
+              </div>
+              <div style={{ fontSize: '0.82rem', color: 'var(--ink-muted)' }}>
+                Inspect full chronological history and export Markdown or JSON case reports.
+              </div>
+            </button>
+          </div>
+
+          <div className="nd-navy-panel">
+            <div>
+              <p className="eyebrow" style={{ color: '#c4b5fd', marginBottom: 6 }}>
+                Operational Safeguards
+              </p>
+              <h3 style={{ margin: 0, fontSize: '1.22rem', fontWeight: 700, color: '#ffffff' }}>
+                Simple Rules Before Approving Recovery
+              </h3>
+              <ul
+                style={{
+                  margin: '14px 0 0',
+                  paddingLeft: 18,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 9,
+                  fontSize: '0.84rem',
+                  color: 'rgba(226, 232, 248, 0.88)',
+                }}
+              >
+                <li>Pause sensitive 2FA &amp; phone updates immediately on urgency claims.</li>
+                <li>Treat simulated voice alerts as advisory only — never proof of identity.</li>
+                <li>Never collect passwords, OTPs, seed phrases, or recovery phrases.</li>
+                <li>Dispatch review-only notifications to Trading &amp; Fraud Ops.</li>
+              </ul>
             </div>
-            <div style={{ fontSize: '0.81rem', color: 'var(--ink-muted)' }}>
-              Inspect full audit record and export reports in `Cases`.
+
+            <div
+              style={{
+                background: 'rgba(255, 255, 255, 0.08)',
+                border: '1px solid rgba(255, 255, 255, 0.14)',
+                borderRadius: 14,
+                padding: 14,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 12,
+              }}
+            >
+              <div>
+                <div style={{ fontSize: '0.72rem', color: '#c4b5fd', fontWeight: 700, textTransform: 'uppercase' }}>
+                  Quick Interactive Call Card
+                </div>
+                <div style={{ fontWeight: 700, fontSize: '0.9rem', marginTop: 2 }}>
+                  {activeCase.customerRef} · “{activeCase.callerClaim}”
+                </div>
+              </div>
+              <div style={{ display: 'flex', gap: 10 }}>
+                <button
+                  type="button"
+                  className="nd-call-circle decline"
+                  style={{ width: 38, height: 38 }}
+                  title="Pause sensitive changes in demo state"
+                  aria-label="Pause sensitive changes"
+                  onClick={() => pauseSensitiveChanges(activeCase.id, 'Overview')}
+                >
+                  <PhoneOff size={16} aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  className="nd-call-circle answer"
+                  style={{ width: 38, height: 38 }}
+                  title="Open Live Calls workspace"
+                  aria-label="Open Live Calls workspace"
+                  onClick={() => setActiveModule('live-calls')}
+                >
+                  <CheckCircle2 size={16} aria-hidden="true" />
+                </button>
+              </div>
             </div>
-          </button>
+          </div>
         </div>
       </section>
 

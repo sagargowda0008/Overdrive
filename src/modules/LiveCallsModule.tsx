@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { CallStatusPill, FraudStatusPill, PriorityPill } from '../components/common/StatusPill';
 import { SignalBadge } from '../components/common/SignalBadge';
+import { SignalSpectrumSvg } from '../components/common/SignalSpectrumSvg';
 import { useDemoState } from '../context/DemoStateContext';
 import type { SignalState } from '../types/demo';
 import { SIGNAL_META } from '../utils/formatters';
@@ -233,6 +234,9 @@ export function LiveCallsModule() {
             </div>
 
             <div className="waveform-box">
+              <div style={{ marginBottom: 12 }}>
+                <SignalSpectrumSvg signalState={activeCase.signalState} active={isWaveActive} />
+              </div>
               <div
                 style={{
                   display: 'flex',

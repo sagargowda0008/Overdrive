@@ -9,6 +9,7 @@ import {
   ShieldAlert,
 } from 'lucide-react';
 import { SignalBadge } from '../components/common/SignalBadge';
+import { SignalSpectrumSvg } from '../components/common/SignalSpectrumSvg';
 import { useDemoState } from '../context/DemoStateContext';
 import type { SignalState } from '../types/demo';
 import { SIGNAL_META } from '../utils/formatters';
@@ -207,6 +208,10 @@ export function SignalDemoModule() {
                 <h2 className="card-title">How the Signal Appears to Support Agents</h2>
               </div>
               <SignalBadge state={activeCase.signalState} />
+            </div>
+
+            <div style={{ marginBottom: 12 }}>
+              <SignalSpectrumSvg signalState={activeCase.signalState} />
             </div>
 
             <div

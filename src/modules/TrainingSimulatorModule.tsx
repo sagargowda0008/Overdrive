@@ -8,6 +8,7 @@ import {
   ShieldAlert,
   XCircle,
 } from 'lucide-react';
+import { CircularGauge } from '../components/common/CircularGauge';
 
 interface ChoiceOption {
   id: string;
@@ -449,15 +450,32 @@ export function TrainingSimulatorModule() {
       ) : (
         <section className="card-lavender">
           <div className="card-header">
-            <div>
-              <p className="eyebrow" style={{ marginBottom: 4 }}>
-                Training Complete
-              </p>
-              <h2 className="card-title" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <Award size={22} color="var(--violet-600)" aria-hidden="true" />
-                Final Score: <span className="tabular">{totalScore} / 100</span> ({safeCount} of{' '}
-                {TRAINING_STAGES.length} safe decisions)
-              </h2>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap' }}>
+              <CircularGauge
+                value={totalScore}
+                max={100}
+                size={88}
+                strokeWidth={8}
+                accentColor={
+                  totalScore === 100
+                    ? '#059669'
+                    : totalScore >= 75
+                      ? 'var(--violet-600)'
+                      : '#dc2626'
+                }
+                centerLabel={`${totalScore}%`}
+                subLabel="Score"
+              />
+              <div>
+                <p className="eyebrow" style={{ marginBottom: 4 }}>
+                  Training Complete
+                </p>
+                <h2 className="card-title" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <Award size={22} color="var(--violet-600)" aria-hidden="true" />
+                  Final Score: <span className="tabular">{totalScore} / 100</span> ({safeCount} of{' '}
+                  {TRAINING_STAGES.length} safe decisions)
+                </h2>
+              </div>
             </div>
             <span
               className={`badge ${

@@ -10,6 +10,7 @@ import {
   ShieldOff,
   XCircle,
 } from 'lucide-react';
+import { CircularGauge } from '../components/common/CircularGauge';
 import { SignalBadge } from '../components/common/SignalBadge';
 import { VerificationStatusPill } from '../components/common/StatusPill';
 import { useDemoState } from '../context/DemoStateContext';
@@ -102,10 +103,27 @@ export function VerificationModule() {
                 case event timeline.
               </p>
             </div>
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              <span className="badge badge-success tabular">{passedCount} Passed</span>
-              <span className="badge badge-neutral tabular">{pendingCount} Pending</span>
-              <span className="badge badge-danger tabular">{failedCount} Failed</span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
+              <CircularGauge
+                value={passedCount}
+                max={activeCase.verificationChecklist.length}
+                size={76}
+                strokeWidth={7}
+                accentColor={
+                  passedCount === activeCase.verificationChecklist.length
+                    ? '#059669'
+                    : failedCount > 0
+                      ? '#dc2626'
+                      : 'var(--violet-600)'
+                }
+                centerLabel={`${passedCount}/${activeCase.verificationChecklist.length}`}
+                subLabel="Passed"
+              />
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                <span className="badge badge-success tabular">{passedCount} Passed</span>
+                <span className="badge badge-neutral tabular">{pendingCount} Pending</span>
+                <span className="badge badge-danger tabular">{failedCount} Failed</span>
+              </div>
             </div>
           </div>
 
