@@ -87,14 +87,7 @@ export function FraudCentreModule() {
 
       {/* Filters Bar */}
       <section className="card" style={{ padding: 16 }}>
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'minmax(220px, 1.4fr) repeat(2, minmax(160px, 0.7fr)) auto',
-            gap: 12,
-            alignItems: 'end',
-          }}
-        >
+        <div className="filter-bar-grid">
           <div className="field">
             <label htmlFor="fraud-search" className="field-label">
               Search Fraud Queue
@@ -340,7 +333,7 @@ export function FraudCentreModule() {
                   <textarea
                     id="fraud-note-input"
                     className="textarea"
-                    style={{ flex: 1, minWidth: 220, minHeight: 68 }}
+                    style={{ flex: 1, minWidth: 0, width: '100%', minHeight: 68 }}
                     placeholder="Record independent channel callback outcome, risk observations, or handoff notes..."
                     value={noteInput}
                     onChange={(e) => setNoteInput(e.target.value)}

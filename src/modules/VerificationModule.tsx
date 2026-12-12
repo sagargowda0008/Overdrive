@@ -134,7 +134,7 @@ export function VerificationModule() {
                     flexWrap: 'wrap',
                   }}
                 >
-                  <div style={{ flex: 1, minWidth: 220 }}>
+                  <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                       <strong style={{ fontSize: '0.96rem', color: 'var(--ink-primary)' }}>
                         {item.label}
@@ -189,7 +189,7 @@ export function VerificationModule() {
                   <input
                     type="text"
                     className="input"
-                    style={{ flex: 1, minWidth: 200, padding: '6px 10px', fontSize: '0.83rem' }}
+                    style={{ flex: 1, minWidth: 'min(200px, 100%)', padding: '6px 10px', fontSize: '0.83rem' }}
                     placeholder="Optional agent verification note (never enter OTPs or passwords)..."
                     aria-label={`Verification note for ${item.label}`}
                     value={notesDraft[item.id] ?? item.note}

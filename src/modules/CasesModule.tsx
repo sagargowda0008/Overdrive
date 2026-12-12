@@ -429,7 +429,7 @@ export function CasesModule() {
                   <input
                     type="text"
                     className="input"
-                    style={{ flex: 1, minWidth: 220 }}
+                    style={{ flex: 1, minWidth: 'min(220px, 100%)' }}
                     aria-label="Add case note"
                     placeholder="Add case review note (local prototype storage only)..."
                     value={noteText}

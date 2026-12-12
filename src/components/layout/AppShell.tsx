@@ -266,7 +266,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <select
                   id="global-active-case-select"
                   className="select"
-                  style={{ width: 'auto', minWidth: 230, padding: '6px 10px', fontSize: '0.85rem' }}
+                  style={{ width: 'auto', minWidth: 0, maxWidth: '100%', padding: '6px 10px', fontSize: '0.85rem' }}
                   value={activeCase.id}
                   onChange={(e) => setActiveCaseId(e.target.value)}
                 >
@@ -395,7 +395,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <input
                   type="url"
                   className="input"
-                  style={{ width: 250, padding: '6px 10px', fontSize: '0.82rem' }}
+                  style={{ width: 'min(250px, 100%)', padding: '6px 10px', fontSize: '0.82rem' }}
                   placeholder="Optional API URL (blank = same origin)"
                   aria-label="Backend API base URL"
                   value={customUrlInput}

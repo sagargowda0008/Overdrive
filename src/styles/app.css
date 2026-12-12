@@ -550,6 +550,13 @@ a {
 }
 
 /* Grids */
+.filter-bar-grid {
+  display: grid;
+  grid-template-columns: minmax(220px, 1.4fr) repeat(2, minmax(150px, 0.7fr)) auto;
+  gap: 12px;
+  align-items: end;
+}
+
 .grid-4 {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -1166,10 +1173,13 @@ a {
   .grid-4 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+  .filter-bar-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
   .grid-sidebar-split,
   .grid-master-detail,
   .nd-hero-band {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -1224,7 +1234,8 @@ a {
   .grid-4,
   .grid-3,
   .grid-2,
-  .meta-list {
-    grid-template-columns: 1fr;
+  .meta-list,
+  .filter-bar-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

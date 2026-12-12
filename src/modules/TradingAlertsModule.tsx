@@ -95,7 +95,7 @@ export function TradingAlertsModule() {
             <select
               id="alert-type-filter"
               className="select"
-              style={{ width: 'auto', minWidth: 230, padding: '6px 10px' }}
+              style={{ width: 'auto', minWidth: 0, maxWidth: '100%', padding: '6px 10px' }}
               value={typeFilter}
               onChange={(e) => setTypeFilter(e.target.value as 'All' | TradingAlertType)}
             >
@@ -138,7 +138,7 @@ export function TradingAlertsModule() {
                   flexWrap: 'wrap',
                 }}
               >
-                <div style={{ flex: 1, minWidth: 260 }}>
+                <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', marginBottom: 6 }}>
                     <span className="badge badge-violet tabular">
                       <BellRing size={12} aria-hidden="true" />
@@ -186,7 +186,7 @@ export function TradingAlertsModule() {
                 <input
                   type="text"
                   className="input"
-                  style={{ flex: 1, minWidth: 220, padding: '7px 11px', fontSize: '0.84rem' }}
+                  style={{ flex: 1, minWidth: 'min(220px, 100%)', padding: '7px 11px', fontSize: '0.84rem' }}
                   aria-label={`Operations note for ${alert.id}`}
                   placeholder="Optional trading-ops review note..."
                   value={noteDrafts[alert.id] ?? alert.opsNote}
